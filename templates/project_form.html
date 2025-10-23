@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Project - Michael Feagins</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+<header>
+  <nav>
+    <ul>
+      <li><a href="{{ url_for('index') }}">Home</a></li>
+      <li><a href="{{ url_for('page', page='about') }}">About Me</a></li>
+      <li><a href="{{ url_for('page', page='resume') }}">Resume</a></li>
+      <li><a href="{{ url_for('page', page='contact') }}">Contact</a></li>
+      <li><a href="{{ url_for('projects') }}">Projects</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="container">
+  <div class="form-container">
+    <div class="form-header">
+      <h1>Add New Project</h1>
+      <p class="form-subtitle">Share your latest work and achievements with the world</p>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash-messages">
+          {% for m in messages %}
+            <div class="flash-message error">
+              <span class="flash-icon">⚠️</span>
+              <span>{{ m }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" class="project-form" id="projectForm">
+      <div class="form-section">
+        <h3>Project Details</h3>
+        
+        <div class="form-group">
+          <label for="title" class="form-label">
+            <span class="label-text">Project Title</span>
+            <span class="required">*</span>
+          </label>
+          <input 
+            type="text" 
+            id="title" 
+            name="title" 
+            class="form-input" 
+            placeholder="Enter an engaging project title"
+            required
+            maxlength="100"
+          >
+          <div class="input-hint">Keep it concise and descriptive (max 100 characters)</div>
+        </div>
+
+        <div class="form-group">
+          <label for="description" class="form-label">
+            <span class="label-text">Project Description</span>
+            <span class="required">*</span>
+          </label>
+          <textarea 
+            id="description" 
+            name="description" 
+            class="form-textarea" 
+            rows="6" 
+            placeholder="Describe your project, technologies used, challenges overcome, and key achievements..."
+            required
+            maxlength="1000"
+          ></textarea>
+          <div class="input-hint">Provide a detailed description of your project (max 1000 characters)</div>
+          <div class="char-counter">
+            <span id="descCount">0</span>/1000
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Project Image</h3>
+        
+        <div class="form-group">
+          <label for="image_file_name" class="form-label">
+            <span class="label-text">Image File Name</span>
+            <span class="required">*</span>
+          </label>
+          <div class="file-input-container">
+            <input 
+              type="text" 
+              id="image_file_name" 
+              name="image_file_name" 
+              class="form-input" 
+              placeholder="e.g., my_awesome_project.png"
+              required
+            >
+            <div class="file-hint">
+              <span class="hint-icon">📁</span>
+              <span>Make sure to upload your image to the <code>static/images/</code> folder first</span>
+            </div>
+          </div>
+          <div class="supported-formats">
+            <span class="format-label">Supported formats:</span>
+            <span class="format-tags">
+              <span class="format-tag">PNG</span>
+              <span class="format-tag">JPG</span>
+              <span class="format-tag">JPEG</span>
+              <span class="format-tag">GIF</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary submit-btn">
+          <span class="btn-icon">✨</span>
+          <span>Create Project</span>
+        </button>
+        <a href="{{ url_for('projects') }}" class="btn btn-secondary cancel-btn">
+          <span class="btn-icon">↩️</span>
+          <span>Cancel</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</main>
+
+<footer>
+  <p>&copy; 2024 Michael Feagins. All rights reserved.</p>
+</footer>
+
+<script>
+// Character counter for description
+const descriptionTextarea = document.getElementById('description');
+const charCounter = document.getElementById('descCount');
+
+descriptionTextarea.addEventListener('input', function() {
+  const currentLength = this.value.length;
+  charCounter.textContent = currentLength;
+  
+  if (currentLength > 900) {
+    charCounter.style.color = '#e74c3c';
+  } else if (currentLength > 800) {
+    charCounter.style.color = '#f39c12';
+  } else {
+    charCounter.style.color = '#95a5a6';
+  }
+});
+
+// Form validation
+document.getElementById('projectForm').addEventListener('submit', function(e) {
+  const title = document.getElementById('title').value.trim();
+  const description = document.getElementById('description').value.trim();
+  const imageFile = document.getElementById('image_file_name').value.trim();
+  
+  if (!title || !description || !imageFile) {
+    e.preventDefault();
+    alert('Please fill in all required fields.');
+    return;
+  }
+  
+  if (description.length > 1000) {
+    e.preventDefault();
+    alert('Description must be 1000 characters or less.');
+    return;
+  }
+  
+  if (title.length > 100) {
+    e.preventDefault();
+    alert('Title must be 100 characters or less.');
+    return;
+  }
+});
+</script>
+</body>
+</html>

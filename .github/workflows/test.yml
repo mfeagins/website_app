@@ -1,0 +1,283 @@
+name: Test Website
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  test-database:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest pytest-cov
+        pip install -r requirements.txt
+    
+    - name: Run database tests
+      run: |
+        pytest test_database.py -v --cov=DAL --cov-report=xml
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: database
+        name: database-coverage
+
+  test-app:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest pytest-cov requests
+        pip install -r requirements.txt
+    
+    - name: Run application tests
+      run: |
+        pytest test_app.py -v --cov=app --cov-report=xml
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: app
+        name: app-coverage
+
+  test-projects:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.9, 3.10, 3.11]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest pytest-cov requests
+        pip install -r requirements.txt
+    
+    - name: Run project tests
+      run: |
+        pytest test_projects.py -v --cov=app --cov-report=xml
+    
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: projects
+        name: projects-coverage
+
+  test-docker:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build Docker image
+      run: |
+        docker build -t michael-feagins-website:test .
+    
+    - name: Test Docker image
+      run: |
+        # Test that image builds successfully
+        docker images michael-feagins-website:test
+        
+        # Test that required files are in the image
+        docker run --rm michael-feagins-website:test ls -la /app/
+        docker run --rm michael-feagins-website:test ls -la /app/app.py
+        docker run --rm michael-feagins-website:test ls -la /app/DAL.py
+    
+    - name: Test Docker container startup
+      run: |
+        # Start container in background
+        docker run -d --name test-container -p 5000:5000 michael-feagins-website:test
+        
+        # Wait for container to start
+        sleep 10
+        
+        # Check if container is running
+        docker ps | grep test-container
+        
+        # Test HTTP response
+        curl -f http://localhost:5000/ || exit 1
+        
+        # Cleanup
+        docker stop test-container
+        docker rm test-container
+    
+    - name: Test Docker Compose
+      run: |
+        # Test docker-compose build
+        docker-compose build
+        
+        # Test docker-compose up (briefly)
+        timeout 30 docker-compose up -d || true
+        
+        # Wait a moment
+        sleep 5
+        
+        # Check if services are running
+        docker-compose ps
+        
+        # Cleanup
+        docker-compose down
+
+  test-integration:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest requests
+        pip install -r requirements.txt
+    
+    - name: Start application
+      run: |
+        python app.py &
+        sleep 5
+    
+    - name: Test application endpoints
+      run: |
+        # Test home page
+        curl -f http://localhost:5000/ || exit 1
+        
+        # Test projects page
+        curl -f http://localhost:5000/projects || exit 1
+        
+        # Test add project page
+        curl -f http://localhost:5000/projects/new || exit 1
+        
+        # Test about page
+        curl -f http://localhost:5000/about || exit 1
+        
+        # Test resume page
+        curl -f http://localhost:5000/resume || exit 1
+        
+        # Test contact page
+        curl -f http://localhost:5000/contact || exit 1
+    
+    - name: Test static files
+      run: |
+        # Test CSS file
+        curl -f http://localhost:5000/static/css/styles.css || exit 1
+    
+    - name: Test form submission
+      run: |
+        # Test adding a project via form
+        curl -X POST http://localhost:5000/projects/new \
+          -d "title=Test Project&description=Test Description&image_file_name=test.png" \
+          -H "Content-Type: application/x-www-form-urlencoded" || exit 1
+
+  security-scan:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+    
+    - name: Upload Trivy scan results to GitHub Security tab
+      uses: github/codeql-action/upload-sarif@v2
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
+
+  lint-and-format:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    
+    - name: Install linting tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 black isort
+    
+    - name: Run Black formatter check
+      run: |
+        black --check --diff .
+    
+    - name: Run isort import sorting check
+      run: |
+        isort --check-only --diff .
+    
+    - name: Run flake8 linter
+      run: |
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+  build-and-deploy-preview:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build and push Docker image
+      run: |
+        docker build -t michael-feagins-website:pr-${{ github.event.number }} .
+    
+    - name: Deploy to preview environment
+      run: |
+        echo "Deploying PR #${{ github.event.number }} to preview environment"
+        echo "Image: michael-feagins-website:pr-${{ github.event.number }}"
+        # Add actual deployment commands here
